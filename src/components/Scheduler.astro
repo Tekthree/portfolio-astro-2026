@@ -12,9 +12,9 @@
           Book an intro call
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M6 4h6v6"/></svg>
         </a>
-        <a href="mailto:tekthree@gmail.com" class="scheduler-cta-secondary">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="m2 4.5 6 4 6-4"/></svg>
-          Email instead
+        <a href="mailto:tekthree@gmail.com" class="scheduler-cta-secondary" id="scheduler-email-btn" title="Click to email or copy address">
+          <svg class="scheduler-email-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="m2 4.5 6 4 6-4"/></svg>
+          <span class="scheduler-email-text">Email instead</span>
         </a>
       </div>
 
@@ -23,65 +23,246 @@
         Currently available for new projects
       </p>
 
-      <div class="scheduler-spline" id="scheduler-spline-mask" aria-hidden="true"></div>
+      <div class="scheduler-shapes" id="scheduler-shapes" aria-hidden="true">
+        <div class="shape shape--cube" style="--shape-size: 46px; --c1: var(--swatch--brand-500); --c2: var(--swatch--accent-500);">
+          <span class="face face--top"></span>
+          <span class="face face--front"></span>
+          <span class="face face--right"></span>
+        </div>
+        <div class="shape shape--sphere" style="--shape-size: 34px; --c1: var(--swatch--highlight-500); --c2: var(--swatch--accent-500);"></div>
+        <div class="shape shape--pyramid" style="--shape-size: 50px; --c1: var(--swatch--muted-500); --c2: var(--swatch--dark-900);">
+          <span class="face face--left"></span>
+          <span class="face face--right"></span>
+        </div>
+        <div class="shape shape--cube" style="--shape-size: 30px; --c1: var(--swatch--light-100); --c2: var(--swatch--brand-500);">
+          <span class="face face--top"></span>
+          <span class="face face--front"></span>
+          <span class="face face--right"></span>
+        </div>
+        <div class="shape shape--sphere" style="--shape-size: 42px; --c1: var(--swatch--brand-500); --c2: var(--swatch--dark-900);"></div>
+        <div class="shape shape--pyramid" style="--shape-size: 38px; --c1: var(--swatch--highlight-500); --c2: var(--swatch--accent-500);">
+          <span class="face face--left"></span>
+          <span class="face face--right"></span>
+        </div>
+      </div>
     </div>
 
     <div class="scheduler-embed">
-      <div id="cal-inline"></div>
+      <div
+        class="scheduler-embed-scroll"
+        data-lenis-prevent
+        tabindex="0"
+        role="region"
+        aria-label="Consultation booking calendar, scrollable"
+      >
+        <div id="cal-inline"></div>
+      </div>
     </div>
 
   </div>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const primaryCta = document.querySelector('.scheduler-cta-primary');
+    if (primaryCta) {
+      primaryCta.addEventListener('click', (e) => {
+        const calTarget = document.querySelector('.scheduler-embed') || document.getElementById('cal-inline');
+        if (!calTarget) return;
+        e.preventDefault();
+        // @ts-ignore
+        if (window.lenis) {
+          // @ts-ignore
+          window.lenis.scrollTo(calTarget);
+        } else {
+          calTarget.scrollIntoView({ behavior: 'smooth' });
+        }
+      });
+    }
+
+    const emailBtn = document.getElementById('scheduler-email-btn');
+    if (emailBtn) {
+      emailBtn.addEventListener('click', (e) => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText('tekthree@gmail.com');
+          }
+        } catch (_) {}
+        const text = emailBtn.querySelector('.scheduler-email-text');
+        if (text) {
+          const original = text.textContent;
+          text.textContent = 'Copied: tekthree@gmail.com';
+          setTimeout(() => {
+            text.textContent = original;
+          }, 2500);
+        }
+      });
+    }
+  });
+</script>
 </section>
 
 <script>
-  // Same lazy-mount/unmount pattern as SplineScene.astro (see that file's comments
-  // for the full rationale): the WebGL render loop only exists while scrolled near,
-  // and desktop-only here since this fills the leftover column space next to the
-  // Cal embed that only appears in the two-column (992px+) layout.
-  const SPLINE_URL = 'https://prod.spline.design/HnX4nUFdAucbN4E1/scene.splinecode';
-  const SPLINE_SCRIPT_SRC = 'https://unpkg.com/@splinetool/viewer@1.9.82/build/spline-viewer.js';
-
-  const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 200));
-
+  // Replaces the old Spline WebGL scene here (see SplineScene.astro and this file's
+  // git history): that render loop kept redrawing continuously while mounted, which
+  // caused a real main-thread jank spike right as the section scrolled into view —
+  // the same failure mode that got the hero Spline scene removed entirely back in
+  // August. These shapes are plain CSS 3D transforms; Matter.js drives real gravity,
+  // ground collision, and click-drag-to-throw. It runs headless (no Matter.Render) —
+  // each physics body's x/y/angle is synced onto the matching .shape div every tick
+  // instead, so the existing CSS 3D cube/pyramid/sphere faces stay exactly as built.
   document.addEventListener('DOMContentLoaded', () => {
-    const mask = document.getElementById('scheduler-spline-mask');
-    if (!mask || !window.matchMedia('(min-width: 992px)').matches) return;
+    const container = document.getElementById('scheduler-shapes');
+    if (!container || !window.matchMedia('(min-width: 992px)').matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    idle(() => {
-      if (document.querySelector('script[data-spline-viewer]')) return;
-      const script = document.createElement('script');
-      script.type = 'module';
-      script.src = SPLINE_SCRIPT_SRC;
-      script.dataset.splineViewer = 'true';
-      document.head.appendChild(script);
-    });
+    const shapeEls = Array.from(container.querySelectorAll('.shape'));
+    if (!shapeEls.length) return;
 
-    let mounted = false;
+    const MATTER_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js';
 
-    const mount = () => {
-      if (mounted) return;
-      mounted = true;
-      const viewer = document.createElement('spline-viewer');
-      viewer.setAttribute('url', SPLINE_URL);
-      viewer.className = 'scheduler-spline-viewer';
-      mask.appendChild(viewer);
-    };
+    function loadMatter() {
+      return new Promise((resolve) => {
+        // @ts-ignore
+        if (window.Matter) return resolve();
+        const script = document.createElement('script');
+        script.src = MATTER_SRC;
+        script.onload = () => resolve(undefined);
+        document.head.appendChild(script);
+      });
+    }
 
-    const unmount = () => {
-      if (!mounted) return;
-      mounted = false;
-      mask.querySelector('spline-viewer')?.remove();
-    };
+    let initialized = false;
 
-    const observer = new IntersectionObserver(
+    function init() {
+      if (initialized) return;
+      initialized = true;
+
+      // @ts-ignore
+      const { Engine, World, Bodies, Body, Runner, Mouse, MouseConstraint, Events } = window.Matter;
+
+      const engine = Engine.create();
+      const world = engine.world;
+      world.gravity.y = 1;
+
+      const rect = container.getBoundingClientRect();
+      const width = rect.width || 200;
+      const height = rect.height || 160;
+
+      // The floor is capped to a fixed height, not the container's full
+      // height — that height stretches to match the Cal embed via flex, and
+      // Cal.com renders a different number of time-slot buttons every day
+      // (and hasn't even started loading yet at this exact moment — it has
+      // its own separate lazy-load trigger). Tracking the live container
+      // height meant shapes could end up resting hundreds of pixels down,
+      // buried near the footer on a busy day, or (measured too early, before
+      // Cal's async load) landing right back on top of their own spawn point.
+      // A fixed cap sidesteps both: shapes always land in the same small,
+      // visible zone right below the CTAs, regardless of timing or content.
+      const FLOOR_CAP = 240;
+
+      // Ground is thick (not a thin line) so a fast-moving shape can't tunnel
+      // through it in a single physics step — a real failure mode: one shape
+      // punched through a thin floor, free-fell with nothing below it, and
+      // kept inflating the page's height forever since nothing ever caught it.
+      // floorY tracks the walkable surface itself; the body's center sits
+      // GROUND_THICKNESS/2 below that so the top face stays at floorY.
+      const GROUND_THICKNESS = 400;
+      let floorY = Math.min(height, FLOOR_CAP);
+      const ground = Bodies.rectangle(width / 2, floorY + GROUND_THICKNESS / 2, width + 40, GROUND_THICKNESS, { isStatic: true });
+      const wallLeft = Bodies.rectangle(-10, height / 2, 20, height * 4, { isStatic: true });
+      const wallRight = Bodies.rectangle(width + 10, height / 2, 20, height * 4, { isStatic: true });
+      World.add(world, [ground, wallLeft, wallRight]);
+
+      const bodies = shapeEls.map((el, i) => {
+        const size = parseFloat(getComputedStyle(el).getPropertyValue('--shape-size')) || 40;
+        const isSphere = el.classList.contains('shape--sphere');
+        const startX = 20 + Math.random() * Math.max(width - size - 40, 10);
+        const startY = -60 - i * 40;
+        const opts = { restitution: 0.5, friction: 0.2, frictionAir: 0.012 };
+        const body = isSphere
+          ? Bodies.circle(startX, startY, size / 2, { ...opts, restitution: 0.55 })
+          : Bodies.rectangle(startX, startY, size, size, { ...opts, chamfer: { radius: size * 0.15 } });
+        // @ts-ignore
+        body.__size = size;
+        (el as HTMLElement).style.opacity = '1';
+        (el as HTMLElement).style.pointerEvents = 'auto';
+        World.add(world, body);
+        return body;
+      });
+
+      // Click-drag-and-throw: real velocity carries over on release.
+      const mouse = Mouse.create(container);
+      const mouseConstraint = MouseConstraint.create(engine, {
+        mouse,
+        constraint: { stiffness: 0.2, render: { visible: false } },
+      });
+      World.add(world, mouseConstraint);
+      (container as HTMLElement).style.pointerEvents = 'auto';
+
+      const runner = Runner.create();
+      Runner.start(runner, engine);
+
+      Events.on(engine, 'afterUpdate', () => {
+        bodies.forEach((body, i) => {
+          const el = shapeEls[i] as HTMLElement;
+          // @ts-ignore
+          const size = body.__size;
+
+          // Safety net, independent of the thick-ground fix above: if a body
+          // is ever found past the floor for any reason, snap it back onto
+          // the surface and kill its velocity instead of letting it free-fall
+          // forever. This is what actually stops the runaway/infinite-page-
+          // growth failure mode, regardless of why a body got past the floor.
+          if (body.position.y - size / 2 > floorY + 150) {
+            const clampedX = Math.min(Math.max(body.position.x, size / 2), width - size / 2);
+            Body.setPosition(body, { x: clampedX, y: floorY - size / 2 - 2 });
+            Body.setVelocity(body, { x: 0, y: 0 });
+            Body.setAngularVelocity(body, 0);
+          }
+
+          el.style.transform = `translate(${body.position.x - size / 2}px, ${body.position.y - size / 2}px) rotateZ(${body.angle}rad)`;
+        });
+      });
+
+      // The Cal.com embed loads async and grows taller once its time-slot
+      // buttons render in, but the floor stays capped at FLOOR_CAP regardless
+      // (see above) — the shapes' landing zone never tracks that growth, on
+      // purpose, so they always rest in the same small visible area.
+      const resizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        const h = entry.contentRect.height;
+        const w = entry.contentRect.width;
+        floorY = Math.min(h, FLOOR_CAP);
+        Body.setPosition(ground, { x: w / 2, y: floorY + GROUND_THICKNESS / 2 });
+        Body.setPosition(wallRight, { x: w + 10, y: h / 2 });
+      });
+      resizeObserver.observe(container);
+
+      // Pause the simulation (and its rAF loop) when scrolled away — dragging
+      // can't happen off-screen anyway, and this is the same "don't run a
+      // continuous loop when nobody can see or use it" principle that fixed
+      // the Spline jank in the first place, just applied to a much lighter
+      // physics step instead of a WebGL render loop.
+      const visObserver = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.some((entry) => entry.isIntersecting);
+          if (visible) Runner.start(runner, engine);
+          else Runner.stop(runner);
+        },
+        { rootMargin: '200px 0px' }
+      );
+      visObserver.observe(container);
+    }
+
+    const loadObserver = new IntersectionObserver(
       (entries) => {
-        const near = entries.some((entry) => entry.isIntersecting);
-        if (near) mount();
-        else unmount();
+        if (entries.some((entry) => entry.isIntersecting)) {
+          loadObserver.disconnect();
+          loadMatter().then(init);
+        }
       },
       { rootMargin: '400px 0px' }
     );
-    observer.observe(mask);
+    loadObserver.observe(container);
   });
 </script>
 
@@ -148,6 +329,18 @@
         },
       });
 
+      // Prevent the Cal.com iframe from ever rendering its own unused native
+      // scrollbar track alongside .scheduler-embed-scroll; embed.js still
+      // resizes iframe.style.height via __dimensionChanged so nothing clips.
+      const disableIframeScroll = (root: Element) => {
+        root.querySelectorAll('iframe').forEach((iframe) => {
+          iframe.setAttribute('scrolling', 'no');
+        });
+      };
+      disableIframeScroll(embedRoot);
+      const iframeObserver = new MutationObserver(() => disableIframeScroll(embedRoot));
+      iframeObserver.observe(embedRoot, { childList: true, subtree: true });
+
       // @ts-ignore
       Cal('ui', {
         theme: 'dark',
@@ -193,36 +386,107 @@
   flex-direction: column;
 }
 
-.scheduler-spline {
+.scheduler-shapes {
   display: none;
 }
 
 /* Desktop only — fills the leftover height in the copy column next to the taller
    Cal embed (the space visible below the CTAs/status line once the container
    stretches both columns to match). Kept out of the tablet/mobile stacked layout
-   entirely rather than reworked to fit it. */
+   entirely rather than reworked to fit it. overflow:visible (not clip, unlike the
+   old Spline mask) so shapes can visibly fall in from just above this box. */
 @media screen and (min-width: 992px) {
   .scheduler-container {
     align-items: stretch;
   }
 
-  .scheduler-spline {
+  .scheduler-shapes {
     display: block;
     position: relative;
     flex: 1 1 auto;
     min-height: 10em;
     margin-top: var(--_spacing---space--6);
-    overflow: clip;
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 20%, #000 85%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 20%, #000 85%, transparent 100%);
+    /* Hard containment: no matter what transient position value a physics
+       tick produces (a tunneled/teleported body, a bad bounce), this box
+       clips it. overflow:visible let a runaway body's transform blow out
+       the whole page's scrollable height for however long it took the JS
+       safety clamp to catch up — that reactive fix alone wasn't enough,
+       this is the actual structural fix. Shapes starting slightly above
+       the box (for the drop-in-from-the-header effect) get clipped for
+       their first instant off-screen instead, which is a fine trade. */
+    overflow: hidden;
+    perspective: 800px;
   }
 
-  .scheduler-spline :global(spline-viewer) {
+  .shape {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--shape-size);
+    height: var(--shape-size);
+    opacity: 0;
+    transform-style: preserve-3d;
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  .shape--sphere {
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%,
+      color-mix(in srgb, var(--c1), white 35%),
+      var(--c1) 45%,
+      var(--c2) 100%);
+    box-shadow: inset -4px -6px 10px rgba(0, 0, 0, 0.35), 0 6px 14px rgba(0, 0, 0, 0.35);
+  }
+
+  .shape--cube .face,
+  .shape--pyramid .face {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
+  }
+
+  .shape--cube .face--front {
+    background: linear-gradient(135deg, var(--c1), var(--c2));
+    transform: translateZ(calc(var(--shape-size) / 2));
+  }
+
+  .shape--cube .face--right {
+    background: color-mix(in srgb, var(--c2), black 15%);
+    transform: rotateY(90deg) translateZ(calc(var(--shape-size) / 2));
+  }
+
+  .shape--cube .face--top {
+    background: color-mix(in srgb, var(--c1), white 25%);
+    transform: rotateX(90deg) translateZ(calc(var(--shape-size) / 2));
+  }
+
+  .shape--pyramid .face--left,
+  .shape--pyramid .face--right {
+    inset: auto;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 0 calc(var(--shape-size) / 2) var(--shape-size) calc(var(--shape-size) / 2);
+    border-color: transparent transparent var(--c1) transparent;
+  }
+
+  .shape--pyramid .face--left {
+    transform: rotateY(-35deg) translateZ(calc(var(--shape-size) / 6));
+    filter: brightness(1.1);
+  }
+
+  .shape--pyramid .face--right {
+    border-bottom-color: var(--c2);
+    transform: rotateY(35deg) translateZ(calc(var(--shape-size) / 6));
+    filter: brightness(0.85);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shape {
+      display: none;
+    }
   }
 }
 
@@ -244,6 +508,8 @@
   flex-wrap: wrap;
   gap: var(--_spacing---space--4);
   margin-top: var(--_spacing---space--6);
+  position: relative;
+  z-index: 10;
 }
 
 .scheduler-cta-primary,
@@ -323,17 +589,77 @@
 .scheduler-embed {
   flex: 0 1 31em;
   max-width: 31em;
-  min-height: 30em;
+  min-height: 26em;
+  max-height: clamp(26rem, 68vh, 41rem);
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
   border-radius: var(--radius--main);
+  border: 1px solid color-mix(in srgb, var(--swatch--muted-500), transparent 72%);
   overflow: hidden;
   background-color: color-mix(in srgb, var(--swatch--dark-800), white 4%);
+  box-shadow: 0 18px 44px rgba(4, 2, 14, 0.45);
 }
 
-/* No height set here on purpose — the box should grow to fit however tall
-   the embedded calendar + time-slot list turns out to be, not clip it. */
+.scheduler-embed-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: var(--_spacing---space--3);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .scheduler-embed-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--swatch--brand-500), transparent 25%) transparent;
+  }
+}
+
+.scheduler-embed-scroll:focus-visible {
+  outline: var(--focus--width, 2px) solid var(--swatch--brand-400);
+  outline-offset: -2px;
+  border-radius: var(--radius--main);
+}
+
+.scheduler-embed-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scheduler-embed-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 0.5rem;
+}
+
+.scheduler-embed-scroll::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--swatch--brand-500), transparent 35%);
+  border-radius: var(--radius--round);
+  transition: background-color 150ms ease;
+}
+
+.scheduler-embed-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--swatch--brand-400);
+}
+
+/* #cal-inline itself stays unconstrained in height so Cal.com's auto-sized
+   iframe expands naturally inside .scheduler-embed-scroll rather than clipping,
+   while suppressing any redundant inner scrollbar on the embed wrapper/iframe. */
 .scheduler-embed #cal-inline {
   width: 100%;
-  min-height: 30em;
+  min-height: 24em;
+  overflow: hidden;
+}
+
+.scheduler-embed :global(cal-inline),
+.scheduler-embed :global(iframe.cal-embed) {
+  overflow: hidden !important;
+}
+
+.scheduler-embed :global(iframe.cal-embed) {
+  border-radius: calc(var(--radius--main) - 4px);
 }
 
 /* Tablet — stack copy above embed */
@@ -344,20 +670,31 @@
   }
   .scheduler-embed {
     flex: 1 1 auto;
+    align-self: stretch;
     max-width: none;
     width: 100%;
+    max-height: clamp(22rem, 66vh, 34rem);
   }
 }
 
 /* Mobile */
 @media screen and (max-width: 767px) {
-  .scheduler-embed { min-height: 26em; }
-  .scheduler-embed #cal-inline { min-height: 26em; }
+  .scheduler-embed {
+    min-height: 22em;
+    max-height: clamp(20rem, 64vh, 30rem);
+  }
+  .scheduler-embed-scroll {
+    padding: var(--_spacing---space--2);
+  }
+  .scheduler-embed #cal-inline { min-height: 20em; }
 }
 
 /* Small mobile */
 @media screen and (max-width: 479px) {
-  .scheduler-embed { min-height: 24em; }
-  .scheduler-embed #cal-inline { min-height: 24em; }
+  .scheduler-embed {
+    min-height: 20em;
+    max-height: clamp(19rem, 62vh, 27rem);
+  }
+  .scheduler-embed #cal-inline { min-height: 18em; }
 }
 </style>

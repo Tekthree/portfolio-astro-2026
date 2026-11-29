@@ -22,7 +22,8 @@ const logos = [
           src={logo.src}
           alt={logo.alt}
           class="logo-strip-img"
-          loading="lazy"
+          loading="eager"
+          decoding="async"
         />
       ))}
     </div>
@@ -57,7 +58,7 @@ const logos = [
     height: 3.4em;
     width: auto;
     object-fit: contain;
-    filter: brightness(0) invert(1);
+    filter: grayscale(1) contrast(1.05);
     opacity: 0.68;
     flex: none;
     margin-right: var(--_spacing---section-space--main);
