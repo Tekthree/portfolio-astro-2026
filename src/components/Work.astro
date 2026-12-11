@@ -11,7 +11,6 @@ const projects = [
     src: '/assets/images/house-cleaning-records-portfolio-cover.webp',
     tag: 'Web Design & Dev',
     slug: 'house-cleaning-records',
-    captionBelow: true,
   },
   {
     title: 'Spencer Grey Art',
@@ -36,14 +35,12 @@ const projects = [
     src: '/assets/images/shameless-productions-portfolio-cover.webp',
     tag: 'Web Design & Dev',
     slug: 'shameless-productions',
-    captionBelow: true,
   },
   {
     title: 'Kobase Landing Page',
     src: '/assets/images/kobase-portfolio-cover.webp',
     tag: 'Web Design',
     slug: 'kobase',
-    captionBelow: true,
   },
 ];
 ---
@@ -60,14 +57,10 @@ const projects = [
         <ul class="splide__list">
           {projects.map(proj => (
             <li class="splide__slide work-card" data-trigger="hover">
-              <a href={`/work/${proj.slug}`} class:list={['work-card-link', { 'work-card-link--caption-below': proj.captionBelow }]}>
+              <a href={`/work/${proj.slug}`} class="work-card-link">
                 <img src={proj.src} alt={proj.title} class="work-card-img" loading="lazy" />
-                {!proj.captionBelow && (
-                  <>
-                    <div class="work-card-blur"></div>
-                    <div class="work-card-overlay"></div>
-                  </>
-                )}
+                <div class="work-card-blur"></div>
+                <div class="work-card-overlay"></div>
                 <div class="work-card-info">
                   <p class="work-card-tag">{proj.tag}</p>
                   <h5 class="work-card-title">{proj.title}</h5>
@@ -231,29 +224,6 @@ const projects = [
   display: flex;
   flex-direction: column;
   gap: var(--_spacing---space--1);
-}
-
-.work-card-link--caption-below {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  aspect-ratio: 4 / 5;
-  height: auto;
-  background-color: #20162b;
-}
-
-.work-card-link--caption-below .work-card-img {
-  height: 100%;
-  min-height: 0;
-  aspect-ratio: auto;
-  object-fit: cover;
-  background-color: #1c1c1c;
-  border-radius: 0;
-  transform: none;
-}
-
-.work-card-link--caption-below .work-card-info {
-  position: static;
-  padding: clamp(0.75rem, 1.5vw, 1.25rem);
 }
 
 .work-card-tag {
