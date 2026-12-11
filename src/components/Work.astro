@@ -7,6 +7,13 @@ const projects = [
     slug: 'butterfly-cfi',
   },
   {
+    title: 'House Cleaning Records',
+    src: '/assets/images/house-cleaning-records-portfolio-cover.webp',
+    tag: 'Web Design & Dev',
+    slug: 'house-cleaning-records',
+    captionBelow: true,
+  },
+  {
     title: 'Spencer Grey Art',
     src: '/assets/images/69d555693be7d4ffefb2a937_spencer_grey_website_on_pixel_jones_portfolio_site.jpg',
     tag: 'Web Design & Dev',
@@ -26,21 +33,17 @@ const projects = [
   },
   {
     title: 'Shameless Productions',
-    src: '/assets/images/6881dc72a12b39532697f0cd_Screenshot_2025-07-24_000936.avif',
+    src: '/assets/images/shameless-productions-portfolio-cover.webp',
     tag: 'Web Design & Dev',
     slug: 'shameless-productions',
+    captionBelow: true,
   },
   {
     title: 'Kobase Landing Page',
-    src: '/assets/images/6881dcfee52d43ae2ba5a170_Screenshot_2025-07-24_001242.avif',
+    src: '/assets/images/kobase-portfolio-cover.webp',
     tag: 'Web Design',
     slug: 'kobase',
-  },
-  {
-    title: 'House Cleaning Records',
-    src: '/assets/images/6881dd39f62b061a6e246c06_Screenshot_2025-07-24_001343.avif',
-    tag: 'Web Design & Dev',
-    slug: 'house-cleaning-records',
+    captionBelow: true,
   },
 ];
 ---
@@ -57,10 +60,14 @@ const projects = [
         <ul class="splide__list">
           {projects.map(proj => (
             <li class="splide__slide work-card" data-trigger="hover">
-              <a href={`/work/${proj.slug}`} class="work-card-link">
+              <a href={`/work/${proj.slug}`} class:list={['work-card-link', { 'work-card-link--caption-below': proj.captionBelow }]}>
                 <img src={proj.src} alt={proj.title} class="work-card-img" loading="lazy" />
-                <div class="work-card-blur"></div>
-                <div class="work-card-overlay"></div>
+                {!proj.captionBelow && (
+                  <>
+                    <div class="work-card-blur"></div>
+                    <div class="work-card-overlay"></div>
+                  </>
+                )}
                 <div class="work-card-info">
                   <p class="work-card-tag">{proj.tag}</p>
                   <h5 class="work-card-title">{proj.title}</h5>
@@ -224,6 +231,29 @@ const projects = [
   display: flex;
   flex-direction: column;
   gap: var(--_spacing---space--1);
+}
+
+.work-card-link--caption-below {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  aspect-ratio: 4 / 5;
+  height: auto;
+  background-color: #20162b;
+}
+
+.work-card-link--caption-below .work-card-img {
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  object-fit: cover;
+  background-color: #1c1c1c;
+  border-radius: 0;
+  transform: none;
+}
+
+.work-card-link--caption-below .work-card-info {
+  position: static;
+  padding: clamp(0.75rem, 1.5vw, 1.25rem);
 }
 
 .work-card-tag {
